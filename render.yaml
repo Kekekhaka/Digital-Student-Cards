@@ -30,19 +30,13 @@ services:
         sync: false
       - key: AWS_DEFAULT_ACL
         value: none
-      - key: REQUIRE_SMTP_EMAIL
+      - key: REQUIRE_AZURE_EMAIL
         value: "True"
       - key: EMAIL_BACKEND
-        value: django.core.mail.backends.smtp.EmailBackend
-      - key: EMAIL_HOST
+        value: tut_student_card.azure_email_backend.AzureCommunicationEmailBackend
+      - key: AZURE_EMAIL_CONNECTION_STRING
         sync: false
-      - key: EMAIL_PORT
-        value: "587"
-      - key: EMAIL_HOST_USER
+      - key: AZURE_EMAIL_SENDER_ADDRESS
         sync: false
-      - key: EMAIL_HOST_PASSWORD
-        sync: false
-      - key: EMAIL_USE_TLS
-        value: "True"
       - key: DEFAULT_FROM_EMAIL
         sync: false

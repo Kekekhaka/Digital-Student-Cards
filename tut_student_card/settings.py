@@ -355,15 +355,15 @@ DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@tut4life.ac.z
 AZURE_EMAIL_CONNECTION_STRING = config('AZURE_EMAIL_CONNECTION_STRING', default='')
 AZURE_EMAIL_SENDER_ADDRESS = config('AZURE_EMAIL_SENDER_ADDRESS', default='')
 
-if config('REQUIRE_SMTP_EMAIL', default=False, cast=bool):
-    _smtp_settings = (
-        EMAIL_HOST,
-        EMAIL_HOST_USER,
-        EMAIL_HOST_PASSWORD,
-        config('DEFAULT_FROM_EMAIL', default=''),
-    )
-    if EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend' or not all(_smtp_settings):
-        raise ImproperlyConfigured('Configure the SMTP email backend, host, credentials, and sender address.')
+if config('REQUIRE_AZURE_EMAIL', default=False, cast=bool):
+    if (
+        EMAIL_BACKEND != 'tut_student_card.azure_email_backend.AzureCommunicationEmailBackend'
+        or not AZURE_EMAIL_CONNECTION_STRING
+        or not AZURE_EMAIL_SENDER_ADDRESS
+    ):
+        raise ImproperlyConfigured(
+            'Configure the Azure Communication Services email backend, connection string, and sender address.'
+        )
 
 # Google Wallet - "Add to Google Wallet" button on the digital card page.
 # GOOGLE_WALLET_CREDENTIALS_JSON is the full service account key file's

@@ -1,11 +1,12 @@
 # Free-tier deployment: Render + Supabase
 
-This deployment uses a Render free Docker web service, Supabase PostgreSQL, Supabase Storage, and an SMTP provider with a suitable free plan. It does not create a Render database or store uploaded media on Render's ephemeral filesystem.
+This deployment uses a Render free Docker web service, Supabase PostgreSQL and Storage, and the project's existing Azure Communication Services (ACS) email resource. It does not create a Render database or store uploaded media on Render's ephemeral filesystem. ACS is billed separately according to the existing Azure account's pricing and usage.
 
 ## Free-tier limitations
 
 - Render's free web service sleeps after 15 minutes without inbound traffic and has limited CPU and memory. The first request after sleep can be slow; OCR may be slower or exceed free-instance resources.
 - Supabase Free currently includes 500 MB of database storage and 1 GB of file storage. Projects can pause after a week of inactivity. Limits and terms can change.
+- Azure Communication Services email is not part of Render or Supabase's free tiers; check the existing Azure resource's pricing and billing.
 - Free tiers do not provide production-grade availability or recovery guarantees. Confirm the providers' current terms, data location, backup plan, and organizational privacy approval before processing real student data.
 - This blueprint runs the app as a public service. The storage bucket must be private; do not put S3 credentials or database URLs in source control or browser code.
 
@@ -20,7 +21,7 @@ This deployment uses a Render free Docker web service, Supabase PostgreSQL, Supa
 ## 2. Create the Render service
 
 1. In Render, create a **Blueprint** from this repository and select the branch containing `render.yaml`.
-2. Render reads the blueprint and generates `SECRET_KEY`. The app intentionally fails to start until the required database, storage, and SMTP environment values are configured.
+2. Render reads the blueprint and generates `SECRET_KEY`. The app intentionally fails to start until the required database, storage, and Azure email values are configured.
 3. In the web service's **Environment** settings, enter the following values. Treat passwords and keys as secrets:
 
    | Variable | Value |
@@ -32,12 +33,11 @@ This deployment uses a Render free Docker web service, Supabase PostgreSQL, Supa
    | `AWS_S3_ENDPOINT_URL` | Supabase S3 endpoint, e.g. `https://PROJECT_REF.storage.supabase.co/storage/v1/s3` |
    | `AWS_S3_REGION_NAME` | Region shown in Supabase S3 settings |
    | `AWS_DEFAULT_ACL` | Set to `none`; Supabase S3 does not support ACL headers |
-   | `EMAIL_HOST` | SMTP host from your email provider |
-   | `EMAIL_HOST_USER` | SMTP username |
-   | `EMAIL_HOST_PASSWORD` | SMTP password or API key |
-   | `DEFAULT_FROM_EMAIL` | Sender address authorized by the email provider |
+   | `AZURE_EMAIL_CONNECTION_STRING` | Connection string for the existing ACS Email resource |
+   | `AZURE_EMAIL_SENDER_ADDRESS` | Verified sender address from that ACS resource |
+   | `DEFAULT_FROM_EMAIL` | Same ACS sender address |
 
-   `EMAIL_PORT=587`, TLS, and the SMTP backend are set by the blueprint. If your provider requires different SMTP settings, update those values in Render.
+   Keep the ACS connection string secret in Render; do not commit it or put it in a browser.
 
 4. Deploy. The container runs database migrations and creates Django's database-cache table before starting Gunicorn.
 5. After deployment, create a staff account using Django's `createsuperuser` management command through an authorized Render shell or one-off command. Do not put an admin password in this repository.
