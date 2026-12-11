@@ -2,7 +2,9 @@
 
 A digital student ID card system for Tshwane University of Technology. Students sign up with a proof of registration document, get it read automatically via OCR + an LLM classifier, and receive a digital card with a QR code — plus, optionally, an "Add to Google Wallet" pass.
 
-**Live deployment**: DigitalOcean App Platform + Managed PostgreSQL + Spaces (media) + Azure Communication Services (email) + Google Wallet (demo mode). 
+**Existing live deployment**: DigitalOcean App Platform + Managed PostgreSQL + Spaces (media) + Azure Communication Services (email) + Google Wallet (demo mode).
+
+**Free hosting option**: Render (web app) + Supabase (PostgreSQL and private media storage). See [the free deployment guide](docs/deployment-free.md) for setup steps and free-tier limitations.
 
 ## Features
 
@@ -46,7 +48,7 @@ tut_student_card/
 ├── static/js/script.js                            # OCR auto-fill, password toggle, live password match
 ├── manage.py
 ├── requirements.txt
-├── Dockerfile                                     # Used for both local Docker and the DigitalOcean deploy
+├── Dockerfile                                     # Used for local Docker, DigitalOcean, and Render
 ├── .env.example                                   # Every environment variable the app reads, with comments
 └── README.md
 ```
@@ -108,7 +110,7 @@ Tests cover signup/login, email confirmation (including that a bare link visit d
 
 Every environment variable the app reads is documented with comments in **`.env.example`** — copy it to `.env` and fill in what you need. Nothing is required for local development: without the `AZURE_OPENAI_*` values the rule-based classifier is used, which affects classification quality, not whether the app runs.
 
-For production values (DigitalOcean Managed Database, Spaces, Azure Communication Services, Google Wallet)
+For production values, see `.env.example` and [the free deployment guide](docs/deployment-free.md).
 
 ## How it works
 
@@ -138,7 +140,7 @@ Login is protected per **email and network** rather than per network alone (`acc
 
 ## Deployment
 
-Live on DigitalOcean App Platform. The full explicit runbook — including exact `doctl` commands, the Azure Communication Services email setup, the Google Wallet setup, environment variable list, teardown steps, rather than being duplicated here, so there's one source of truth instead of two that can drift apart.
+The existing deployment runs on DigitalOcean. A free-tier alternative is documented in [docs/deployment-free.md](docs/deployment-free.md). The Render blueprint intentionally refuses to start until persistent PostgreSQL, object storage, and SMTP settings are supplied.
 
 ## Known limitations
 

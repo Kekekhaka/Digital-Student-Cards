@@ -1,5 +1,8 @@
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import dj_database_url
 from decouple import config
 from django.core.exceptions import ImproperlyConfigured
 
@@ -137,19 +140,33 @@ TEMPLATES = [
 WSGI_APPLICATION = 'tut_student_card.wsgi.application'
 AUTH_USER_MODEL = 'accounts.User'
 
-# Defaults to SQLite for local development. Set DB_ENGINE (and the other
-# DB_* vars below) to switch to PostgreSQL - e.g. in production - without
-# any code changes. See .env.example for the PostgreSQL values to set.
-DATABASES = {
-    'default': {
-        'ENGINE': config('DB_ENGINE', default='django.db.backends.sqlite3'),
-        'NAME': config('DB_NAME', default=os.path.join(BASE_DIR, 'db.sqlite3')),
-        'USER': config('DB_USER', default=''),
-        'PASSWORD': config('DB_PASSWORD', default=''),
-        'HOST': config('DB_HOST', default=''),
-        'PORT': config('DB_PORT', default=''),
+# Defaults to SQLite for local development. DATABASE_URL supports managed
+# PostgreSQL services; the split DB_* variables remain available for existing
+# deployments.
+DATABASE_URL = config('DATABASE_URL', default='')
+if config('REQUIRE_DATABASE_URL', default=False, cast=bool) and not DATABASE_URL:
+    raise ImproperlyConfigured('DATABASE_URL must be set for this deployment.')
+
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            conn_health_checks=True,
+            ssl_require=not DEBUG,
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': config('DB_ENGINE', default='django.db.backends.sqlite3'),
+            'NAME': config('DB_NAME', default=os.path.join(BASE_DIR, 'db.sqlite3')),
+            'USER': config('DB_USER', default=''),
+            'PASSWORD': config('DB_PASSWORD', default=''),
+            'HOST': config('DB_HOST', default=''),
+            'PORT': config('DB_PORT', default=''),
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -194,12 +211,29 @@ STORAGES = {
 # using the filesystem exactly as before. Only the media ('default') backend
 # changes - static files stay on WhiteNoise either way.
 AWS_STORAGE_BUCKET_NAME = config('AWS_STORAGE_BUCKET_NAME', default='')
+AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='')
+AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
+AWS_S3_ENDPOINT_URL = config('AWS_S3_ENDPOINT_URL', default='')
+AWS_S3_REGION_NAME = config('AWS_S3_REGION_NAME', default='')
+if config('REQUIRE_OBJECT_STORAGE', default=False, cast=bool) and not all((
+    AWS_STORAGE_BUCKET_NAME,
+    AWS_ACCESS_KEY_ID,
+    AWS_SECRET_ACCESS_KEY,
+    AWS_S3_ENDPOINT_URL,
+    AWS_S3_REGION_NAME,
+)):
+    raise ImproperlyConfigured('Configure the object-storage bucket, S3 credentials, endpoint, and region.')
+
 if AWS_STORAGE_BUCKET_NAME:
-    AWS_ACCESS_KEY_ID = config('AWS_ACCESS_KEY_ID', default='')
-    AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
-    AWS_S3_ENDPOINT_URL = config('AWS_S3_ENDPOINT_URL', default='https://ams3.digitaloceanspaces.com')
-    AWS_S3_REGION_NAME = config('AWS_S3_REGION_NAME', default='ams3')
-    AWS_DEFAULT_ACL = 'public-read'
+    AWS_S3_ENDPOINT_URL = AWS_S3_ENDPOINT_URL or 'https://ams3.digitaloceanspaces.com'
+    AWS_S3_REGION_NAME = AWS_S3_REGION_NAME or 'ams3'
+    # Supabase Storage's S3 API does not support object ACL headers; None keeps
+    # its bucket policy in control. Existing Spaces deployments
+    # retain their public-read default.
+    _aws_default_acl = config('AWS_DEFAULT_ACL', default='public-read')
+    AWS_DEFAULT_ACL = None if _aws_default_acl.lower() in {'', 'none', 'null'} else _aws_default_acl
+    AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_QUERYSTRING_AUTH = True
     AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'max-age=86400'}
     STORAGES['default'] = {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'}
     MEDIA_URL = f'{AWS_S3_ENDPOINT_URL}/{AWS_STORAGE_BUCKET_NAME}/'
@@ -215,7 +249,12 @@ if AWS_STORAGE_BUCKET_NAME:
 # included, and its fetches are checked against connect-src.
 from csp.constants import NONCE, NONE, SELF, UNSAFE_INLINE
 
-_MEDIA_ORIGINS = [AWS_S3_ENDPOINT_URL] if AWS_STORAGE_BUCKET_NAME else []
+_media_endpoint = urlsplit(AWS_S3_ENDPOINT_URL)
+_MEDIA_ORIGINS = (
+    [f'{_media_endpoint.scheme}://{_media_endpoint.netloc}']
+    if AWS_STORAGE_BUCKET_NAME and _media_endpoint.scheme and _media_endpoint.netloc
+    else []
+)
 _CSP = {
     'DIRECTIVES': {
         'default-src': [SELF],
@@ -315,6 +354,16 @@ DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@tut4life.ac.z
 # Only used when EMAIL_BACKEND is tut_student_card.azure_email_backend.AzureCommunicationEmailBackend
 AZURE_EMAIL_CONNECTION_STRING = config('AZURE_EMAIL_CONNECTION_STRING', default='')
 AZURE_EMAIL_SENDER_ADDRESS = config('AZURE_EMAIL_SENDER_ADDRESS', default='')
+
+if config('REQUIRE_SMTP_EMAIL', default=False, cast=bool):
+    _smtp_settings = (
+        EMAIL_HOST,
+        EMAIL_HOST_USER,
+        EMAIL_HOST_PASSWORD,
+        config('DEFAULT_FROM_EMAIL', default=''),
+    )
+    if EMAIL_BACKEND != 'django.core.mail.backends.smtp.EmailBackend' or not all(_smtp_settings):
+        raise ImproperlyConfigured('Configure the SMTP email backend, host, credentials, and sender address.')
 
 # Google Wallet - "Add to Google Wallet" button on the digital card page.
 # GOOGLE_WALLET_CREDENTIALS_JSON is the full service account key file's
