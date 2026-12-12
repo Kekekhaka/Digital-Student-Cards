@@ -233,6 +233,7 @@ if AWS_STORAGE_BUCKET_NAME:
     _aws_default_acl = config('AWS_DEFAULT_ACL', default='public-read')
     AWS_DEFAULT_ACL = None if _aws_default_acl.lower() in {'', 'none', 'null'} else _aws_default_acl
     AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_S3_ADDRESSING_STYLE = 'path'
     AWS_QUERYSTRING_AUTH = True
     AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'max-age=86400'}
     STORAGES['default'] = {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'}
@@ -448,3 +449,8 @@ FACE_AUTO_APPROVE_MAX_IN_A_ROW = 2
 LIVE_QR_REFRESH_SECONDS = 30
 LIVE_QR_MAX_AGE_SECONDS = 60
 TESSERACT_CMD = config('TESSERACT_CMD', default='')
+
+
+from django.core.files.storage import default_storage
+
+print(default_storage.__class__)
